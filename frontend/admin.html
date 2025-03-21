@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoalMaster - Administrare</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body class="dashboard-body">
+    <header>
+        <h1>GoalMaster - Panou Administrare</h1>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Acasă</a></li>
+                <li><a href="/dashboard" class="nav-link"><i class="fas fa-calendar-check"></i> Dashboard</a></li>
+                <li><a href="/admin" class="nav-link active"><i class="fas fa-user-shield"></i> Administrare</a></li>
+                <li><button id="logout-btn" class="nav-link logout-btn"><i class="fas fa-sign-out-alt"></i> Deconectare</button></li>
+            </ul>
+        </nav>
+    </header>
+    
+    <main class="dashboard-container">
+        <aside class="dashboard-sidebar">
+            <h3>Admin Panel</h3>
+            <nav class="dashboard-nav">
+                <ul>
+                    <li>
+                        <a href="#fields" class="sidebar-link active" data-section="fields">
+                            <i class="fas fa-futbol"></i> Gestionare Terenuri
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#reservations" class="sidebar-link" data-section="reservations">
+                            <i class="fas fa-calendar-alt"></i> Toate Rezervările
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#users" class="sidebar-link" data-section="users">
+                            <i class="fas fa-users"></i> Utilizatori
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#statistics" class="sidebar-link" data-section="statistics">
+                            <i class="fas fa-chart-bar"></i> Statistici
+                        

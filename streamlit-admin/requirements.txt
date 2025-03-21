@@ -1,0 +1,6 @@
+streamlit==1.26.0
+pandas==2.0.3
+matplotlib==3.7.2
+plotly==5.15.0
+sqlite3-api==2.0.4
+pillow==10.0.0

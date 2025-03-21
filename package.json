@@ -1,0 +1,28 @@
+{
+  "name": "football-field-reservation",
+  "version": "1.0.0",
+  "description": "Application for booking football fields",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
+    "streamlit-install": "pip install -r streamlit-admin/requirements_simple.txt",
+    "streamlit": "streamlit run streamlit-admin/admin_dashboard.py --server.port 8501",
+    "dev-all": "npx concurrently \"npm run dev\" \"npm run streamlit\"",
+    "setup": "npm install && pip install -r streamlit-admin/requirements_simple.txt",
+    "find-port": "node utils/port-checker.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6",
+    "cors": "^2.8.5",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.0",
+    "cookie-parser": "^1.4.6",
+    "http-proxy-middleware": "^2.0.6"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22",
+    "concurrently": "^8.2.0"
+  }
+}

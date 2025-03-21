@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClubSportiv - Contul meu</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body class="dashboard-body">
+    <header>
+        <h1>ClubSportiv - Contul meu</h1>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Acasă</a></li>
+                <li><a href="/dashboard" class="nav-link active"><i class="fas fa-user"></i> Contul meu</a></li>
+                <li><button id="logout-btn" class="nav-link logout-btn"><i class="fas fa-sign-out-alt"></i> Deconectare</button></li>
+            </ul>
+        </nav>
+    </header>
+    
+    <main class="dashboard-container">
+        <div class="dashboard-content">
+            <h2>Bun venit în contul tău!</h2>
+            
+            <div class="dashboard-section active" id="my-account">
+                <div class="user-welcome" id="user-welcome">
+                    <!-- User info will be injected here -->
+                </div>
+                
+                <h3>Rezervările mele</h3>
+                <table class="dashboard-table" id="my-reservations">
+                    <thead>
+                        <tr>
+                            <th>Teren</th>
+                            <th>Data</th>
+                            <th>Ora</th>
+                            <th>Acțiuni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Reservations will be loaded here -->
+                        <tr>
+                            <td colspan="4" class="no-data">Nu ai nicio rezervare activă.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="action-buttons">
+                    <a href="/" class="action-button">
+                        <i class="fas fa-plus-circle"></i> Rezervare nouă
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div id="notification" class="notification"></div>
+    </main>
+    
+    <script src="dashboard.js"></script>
+    <script src="auth-check.js"></script>
+</body>
+</html>

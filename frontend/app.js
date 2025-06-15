@@ -294,11 +294,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         timestamp: new Date().getTime()
                     }));
                     
-                    // Offer to redirect to dashboard
-                    if (confirm('Rezervare efectuată cu succes! Doriți să vedeți rezervările dvs.?')) {
-                        window.location.href = '/dashboard';
-                        return;
-                    }
+                    // No confirmation dialog here, just a notification
+                    showNotification('Rezervare efectuată cu succes!');
+                    
+                    // Optional: We could redirect to dashboard after delay instead of asking
+                    // setTimeout(() => { window.location.href = '/dashboard'; }, 2000);
                 }
                 
                 // Reset form

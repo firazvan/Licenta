@@ -380,7 +380,14 @@ document.addEventListener('DOMContentLoaded', () => {
             // Clear table
             myReservationsTable.innerHTML = '';
             
-            if (reservations.length === 0) {
+            // Filtrăm pentru a afișa doar rezervările confirmate sau completate, nu cele cu plată în așteptare
+            const confirmedReservations = reservations.filter(res => 
+                res.status === 'confirmed' || 
+                res.payment_status === 'completed' || 
+                res.payment_method === 'later'
+            );
+            
+            if (confirmedReservations.length === 0) {
                 const row = document.createElement('tr');
                 row.innerHTML = `<td colspan="4" class="no-data">Nu ai nicio rezervare activă.</td>`;
                 myReservationsTable.appendChild(row);
@@ -402,7 +409,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Sort reservations - upcoming first, then by date
             const today = new Date().toISOString().split('T')[0];
-            reservations.sort((a, b) => {
+            confirmedReservations.sort((a, b) => {
                 // First sort by past/upcoming
                 const aPast = a.date < today;
                 const bPast = b.date < today;
@@ -417,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             
             // Add each reservation to the table
-            reservations.forEach(reservation => {
+            confirmedReservations.forEach(reservation => {
                 const row = document.createElement('tr');
                 
                 // Check if this is the newly created reservation
@@ -447,10 +454,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     day: 'numeric'
                 });
                 
+                // Payment status badge
+                let paymentStatusBadge = '';
+                if (reservation.payment_status === 'completed' || (lastReservation && lastReservation.paid)) {
+                    paymentStatusBadge = '<span class="payment-status status-completed">Plătit</span>';
+                } else if (reservation.payment_method && reservation.payment_method !== 'later') {
+                    paymentStatusBadge = '<span class="payment-status status-pending">Plată în curs</span>';
+                }
+                
                 row.innerHTML = `
                     <td>
                         <strong>${reservation.field_name}</strong>
                         ${isNewReservation ? '<span class="new-tag">Nou</span>' : ''}
+                        ${paymentStatusBadge}
                     </td>
                     <td>${formattedDate}</td>
                     <td>${reservation.start_time} - ${reservation.end_time}</td>
@@ -475,15 +491,87 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             
-            // Add event listeners for cancel buttons
-            document.querySelectorAll('.cancel-btn').forEach(btn => {
-                btn.addEventListener('click', async (e) => {
-                    if (confirm('Ești sigur că vrei să anulezi această rezervare?')) {
-                        const reservationId = btn.getAttribute('data-id');
-                        await cancelReservation(reservationId);
-                    }
+            // Verificăm dacă avem rezervări cu plată în așteptare
+            const pendingPaymentReservations = reservations.filter(res => 
+                res.status === 'pending_payment' &&
+                res.payment_status === 'pending'
+            );
+            
+            if (pendingPaymentReservations.length > 0) {
+                // Adăugăm un rând de separare pentru rezervările în așteptare
+                const separatorRow = document.createElement('tr');
+                separatorRow.innerHTML = `
+                    <td colspan="4" class="pending-payment-separator">
+                        <strong>Rezervări cu plată în așteptare</strong>
+                        <p>Aceste rezervări nu sunt confirmate până la finalizarea plății</p>
+                    </td>
+                `;
+                myReservationsTable.appendChild(separatorRow);
+                
+                // Adăugăm rezervările cu plată în așteptare
+                pendingPaymentReservations.forEach(reservation => {
+                    const row = document.createElement('tr');
+                    row.classList.add('pending-payment-reservation');
+                    
+                    // Format date for display
+                    const date = new Date(reservation.date);
+                    const formattedDate = date.toLocaleDateString('ro-RO', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                    
+                    row.innerHTML = `
+                        <td>
+                            <strong>${reservation.field_name}</strong>
+                            <span class="payment-status status-pending">În așteptare</span>
+                        </td>
+                        <td>${formattedDate}</td>
+                        <td>${reservation.start_time} - ${reservation.end_time}</td>
+                        <td>
+                            <button class="action-icon finish-payment-btn" data-id="${reservation.id}" 
+                                    data-order-id="${reservation.payment_intent_id}" title="Finalizează plata">
+                                <i class="fas fa-credit-card"></i> Finalizează
+                            </button>
+                            <button class="action-icon cancel-pending-btn" data-id="${reservation.id}" title="Anulează rezervarea">
+                                <i class="fas fa-times-circle"></i> Anulează
+                            </button>
+                        </td>
+                    `;
+                    
+                    myReservationsTable.appendChild(row);
                 });
-            });
+                
+                // Adăugăm eveniment pentru butonul de finalizare a plății
+                document.querySelectorAll('.finish-payment-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const orderId = btn.getAttribute('data-order-id');
+                        // Redirect la PayPal pentru finalizarea plății
+                        try {
+                            const response = await fetch('/api/payment/config');
+                            const config = await response.json();
+                            
+                            // Construim URL-ul pentru finalizarea plății
+                            const paypalUrl = `https://www.paypal.com/checkoutnow?token=${orderId}`;
+                            window.open(paypalUrl, '_blank');
+                        } catch (error) {
+                            console.error('Error redirecting to PayPal:', error);
+                            showNotification('Eroare la redirecționarea către PayPal', true);
+                        }
+                    });
+                });
+                
+                // Adăugăm eveniment pentru butonul de anulare a rezervării în așteptare
+                document.querySelectorAll('.cancel-pending-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        if (confirm('Ești sigur că vrei să anulezi această rezervare în așteptare?')) {
+                            const reservationId = btn.getAttribute('data-id');
+                            await cancelPendingReservation(reservationId);
+                        }
+                    });
+                });
+            }
             
             // If this was a refresh, show notification
             if (isRefresh) {
@@ -496,19 +584,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     
-    // Function to cancel a reservation
-    async function cancelReservation(reservationId) {
+    // Function to cancel a pending reservation
+    async function cancelPendingReservation(reservationId) {
         try {
-            const response = await fetch(`/api/reservations/${reservationId}`, {
+            const response = await fetch(`/api/reservations/${reservationId}/cancel-pending-payment`, {
                 method: 'DELETE',
                 credentials: 'include'
             });
             
             if (!response.ok) {
-                throw new Error('Failed to cancel reservation');
+                throw new Error('Failed to cancel pending reservation');
             }
             
-            showNotification('Rezervarea a fost anulată cu succes');
+            showNotification('Rezervarea în așteptare a fost anulată cu succes');
             loadUserReservations(); // Reload the reservations
             
         } catch (error) {

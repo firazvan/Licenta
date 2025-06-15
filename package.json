@@ -10,19 +10,27 @@
     "streamlit": "streamlit run streamlit-admin/admin_dashboard.py --server.port 8501",
     "dev-all": "npx concurrently \"npm run dev\" \"npm run streamlit\"",
     "setup": "npm install && pip install -r streamlit-admin/requirements_simple.txt",
-    "find-port": "node utils/port-checker.js"
+    "find-port": "node utils/port-checker.js",
+    "free-port": "node utils/port-killer.js 3000",
+    "start-fresh": "npm run free-port && npm start",
+    "backup-db": "node utils/db-backup.js",
+    "start-with-backup": "npm run backup-db && npm start",
+    "stop-all": "node utils/stop-all-ports.js",
+    "restart": "npm run stop-all && npm start"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "sqlite3": "^5.1.6",
-    "cors": "^2.8.5",
+    "@paypal/checkout-server-sdk": "^1.0.3",
     "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.0",
     "cookie-parser": "^1.4.6",
-    "http-proxy-middleware": "^2.0.6"
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6",
+    "jsonwebtoken": "^9.0.0",
+    "sqlite3": "^5.1.6",
+    "stripe": "^12.18.0"
   },
   "devDependencies": {
-    "nodemon": "^2.0.22",
-    "concurrently": "^8.2.0"
+    "concurrently": "^8.2.0",
+    "nodemon": "^2.0.22"
   }
 }

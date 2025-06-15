@@ -91,7 +91,24 @@
                     <input type="tel" id="phone" placeholder="Te vom contacta pentru confirmare" required>
                 </div>
                 
-                <button type="submit">Rezervă Acum și Joacă!</button>
+                <div class="form-group">
+                    <label>Metoda de plată:</label>
+                    <div class="payment-methods">
+                        <div class="payment-option">
+                            <input type="radio" id="pay-later" name="payment-method" value="later" checked>
+                            <label for="pay-later">Plata la fața locului</label>
+                        </div>
+                        <div class="payment-option">
+                            <input type="radio" id="pay-paypal" name="payment-method" value="paypal">
+                            <label for="pay-paypal">Plata prin PayPal</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- PayPal Button Container (Hidden by default) -->
+                <div id="paypal-button-container" style="display: none;" class="form-group"></div>
+                
+                <button type="submit" id="submit-button">Rezervă Acum și Joacă!</button>
             </form>
         </section>
         
@@ -139,5 +156,15 @@
     
     <script src="app.js"></script>
     <script src="auth-check.js"></script>
+    <script src="https://www.paypal.com/sdk/js?currency=EUR&commit=true&intent=capture&vault=true&disable-funding=card,credit,sepa,bancontact" id="paypal-script"></script>
+    <script src="payment.js"></script>
+    
+    <!-- Adăugam instruciții pentru testare -->
+    <div class="paypal-test-info" style="background: #f2f2f2; padding: 10px; margin-top: 20px; font-size: 0.9em; display: none;">
+        <h4>Informații pentru testare PayPal:</h4>
+        <p>Email test: <strong>sb-47lgg28501181@personal.example.com</strong></p>
+        <p>Parola: <strong>12345678</strong></p>
+        <button id="toggle-test-info" onclick="this.parentElement.style.display='none'">Ascunde</button>
+    </div>
 </body>
 </html>

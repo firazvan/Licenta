@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finalizare Plată PayPal - ClubSportiv</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        .processing-container {
+            text-align: center;
+            padding: 40px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .processing-icon {
+            font-size: 80px;
+            color: #0047AB;
+            margin-bottom: 20px;
+            animation: spin 2s linear infinite;
+        }
+        .success-icon {
+            font-size: 80px;
+            color: #4CAF50;
+            margin-bottom: 20px;
+        }
+        .error-icon {
+            font-size: 80px;
+            color: #F44336;
+            margin-bottom: 20px;
+        }
+        .processing-title {
+            font-size: 28px;
+            color: #0047AB;
+            margin-bottom: 20px;
+        }
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .btn {
+            padding: 12px 24px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .btn-primary {
+            background-color: #0047AB;
+            color: white;
+        }
+        .btn-secondary {
+            background-color: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .reservation-summary {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+        
+        .summary-item {
+            margin-bottom: 10px;
+            display: flex;
+        }
+        
+        .summary-item .label {
+            font-weight: bold;
+            width: 150px;
+        }
+        
+        .summary-item .value {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>ClubSportiv - Finalizare Plată PayPal</h1>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="/" class="nav-link"><i class="fas fa-home"></i> Acasă</a></li>
+                <li><a href="/dashboard" class="nav-link" id="dashboard-link"><i class="fas fa-user"></i> Contul meu</a></li>
+                <li><button id="logout-btn" class="nav-link logout-btn"><i class="fas fa-sign-out-alt"></i> Deconectare</button></li>
+            </ul>
+        </nav>
+    </header>
+    
+    <main>
+        <section id="payment-status" class="processing-container">
+            <i class="fas fa-spinner processing-icon" id="processing-icon"></i>
+            <h2 class="processing-title" id="status-title">Procesăm plata dumneavoastră...</h2>
+            <p id="status-message">Vă rugăm să așteptați câteva momente în timp ce verificăm plata.</p>
+            
+            <div id="reservation-details" class="reservation-details-summary">
+                <!-- Reservation details will be loaded here -->
+            </div>
+            
+            <div class="buttons" id="action-buttons" style="display: none;">
+                <a href="/" class="btn btn-secondary">Înapoi la Pagina Principală</a>
+                <a href="/dashboard" class="btn btn-primary">Vezi Rezervările Mele</a>
+            </div>
+        </section>
+    </main>
+    
+    <script src="auth-check.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('PayPal return page loaded');
+            
+            // Elements
+            const processingIcon = document.getElementById('processing-icon');
+            const statusTitle = document.getElementById('status-title');
+            const statusMessage = document.getElementById('status-message');
+            const reservationDetails = document.getElementById('reservation-details');
+            const actionButtons = document.getElementById('action-buttons');
+            
+            // Get data from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('token');
+            const payerId = urlParams.get('PayerID');
+            const canceled = urlParams.get('canceled');
+            
+            console.log('URL Parameters:', { token, payerId, canceled });
+            
+            // Check if payment was canceled
+            if (canceled) {
+                showError('Plata a fost anulată. Puteți încerca din nou sau selecta altă metodă de plată.');
+                
+                // Obține datele rezervării pentru a le șterge dacă există
+                const pendingData = localStorage.getItem('pendingPayPalReservation');
+                if (pendingData) {
+                    try {
+                        const reservation = JSON.parse(pendingData);
+                        if (reservation.reservationId) {
+                            // Șterge rezervarea temporară din baza de date
+                            await cancelPendingReservation(reservation.reservationId);
+                        }
+                    } catch (error) {
+                        console.error('Error cancelling pending reservation:', error);
+                    }
+                    
+                    localStorage.removeItem('pendingPayPalReservation');
+                }
+                
+                return;
+            }
+            
+            // Get the pending reservation from localStorage
+            const pendingData = localStorage.getItem('pendingPayPalReservation');
+            console.log('Pending reservation data:', pendingData);
+            
+            if (!pendingData) {
+                // No reservation data, can't continue
+                showError('Nu am găsit detaliile rezervării. Vă rugăm să încercați din nou.');
+                return;
+            }
+            
+            const reservation = JSON.parse(pendingData);
+            console.log('Parsed reservation data:', reservation);
+            
+            if (!token || !payerId || !reservation.orderId) {
+                // Missing required parameters
+                showError('Parametri lipsă. Plata PayPal nu poate fi finalizată.');
+                return;
+            }
+            
+            try {
+                console.log('Capturing payment for order:', reservation.orderId);
+                
+                // Adăugăm un mesaj mai clar despre ce se întâmplă
+                statusMessage.innerHTML = '<strong>Verificăm plata și confirmăm rezervarea... Vă rugăm să nu închideți această pagină!</strong>';
+                
+                // Capture the payment - acum doar trimitem orderId
+                const response = await fetch('/api/payment/paypal/capture', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        orderId: reservation.orderId
+                    })
+                });
+                
+                let result;
+                try {
+                    result = await response.json();
+                    console.log('Capture result:', result);
+                } catch (jsonError) {
+                    console.error('Error parsing response:', jsonError);
+                    throw new Error('Eroare la procesarea răspunsului');
+                }
+                
+                // Verificăm structura rezultatului pentru debugging
+                console.log('Result structure type:', typeof result);
+                console.log('Result.details type:', result && result.details ? typeof result.details : 'undefined');
+                
+                // Verificăm pentru eroarea ORDER_NOT_APPROVED
+                if (result && result.code === 'ORDER_NOT_APPROVED') {
+                    processingIcon.classList.remove('fa-spinner', 'processing-icon');
+                    processingIcon.classList.add('fa-exclamation-triangle', 'error-icon');
+                    
+                    statusTitle.textContent = 'Plata nu a fost aprobată';
+                    statusTitle.style.color = '#FFA500'; // Orange
+                    
+                    statusMessage.innerHTML = `
+                        <p>Se pare că nu ați finalizat procesul de plată în PayPal.</p>
+                        <p>Vă rugăm să încercați din nou sau să alegeți altă metodă de plată.</p>
+                        <p>Rezervarea temporară va fi ștearsă automat după 3 ore dacă plata nu este finalizată.</p>
+                    `;
+                    
+                    actionButtons.innerHTML = `
+                        <a href="/" class="btn btn-secondary">Înapoi la Pagina Principală</a>
+                        <a href="${reservation.approveUrl || '/'}" class="btn btn-primary">Încercați din nou</a>
+                    `;
+                    actionButtons.style.display = 'flex';
+                    return;
+                }
+                
+                // Handle the "already captured" error as a success case - cu verificare mai robustă
+                const isAlreadyCapturedError = 
+                    !response.ok && 
+                    result && 
+                    (
+                        // Verificăm în result.error (string)
+                        (result.error && typeof result.error === 'string' && 
+                         result.error.includes('ORDER_ALREADY_CAPTURED')) ||
+                        
+                        // Verificăm în result.message (string)
+                        (result.message && typeof result.message === 'string' && 
+                         result.message.includes('ORDER_ALREADY_CAPTURED')) ||
+                         
+                        // Verificăm în result.details (array)
+                        (result.details && Array.isArray(result.details) && 
+                         result.details.some(d => d && d.issue === 'ORDER_ALREADY_CAPTURED')) ||
+                         
+                        // Verificăm în result.details (object)
+                        (result.details && typeof result.details === 'object' && !Array.isArray(result.details) &&
+                         result.details.issue === 'ORDER_ALREADY_CAPTURED')
+                    );
+                
+                if (!response.ok && !isAlreadyCapturedError) {
+                    // Handle time slot already booked error specifically
+                    if (result && result.error === 'Time slot is already booked') {
+                        processingIcon.classList.remove('fa-spinner', 'processing-icon');
+                        processingIcon.classList.add('fa-exclamation-triangle', 'error-icon');
+                        
+                        statusTitle.textContent = 'Interval Orar Indisponibil';
+                        statusTitle.style.color = '#F44336';
+                        
+                        statusMessage.innerHTML = `
+                            <p>Ne pare rău, dar intervalul orar selectat a fost rezervat între timp de altcineva.</p>
+                            <p>Plata a fost procesată, dar nu am putut crea rezervarea pentru intervalul ales.</p>
+                            <p><strong>IMPORTANT:</strong> Vă rugăm să contactați administratorul pentru a primi o rambursare sau pentru a programa alt interval.</p>
+                        `;
+                        
+                        actionButtons.innerHTML = '<a href="/" class="btn btn-primary">Încercați Alt Interval</a>';
+                        actionButtons.style.display = 'flex';
+                        return;
+                    }
+                    
+                    throw new Error(result.error || 'Capturarea plății a eșuat');
+                }
+                
+                // Payment successful, update UI with clearer message about reservation creation
+                processingIcon.classList.remove('fa-spinner', 'processing-icon');
+                processingIcon.classList.add('fa-check-circle', 'success-icon');
+                
+                statusTitle.textContent = 'Plată Efectuată cu Succes!';
+                statusMessage.innerHTML = '<strong>Rezervarea dumneavoastră a fost confirmată!</strong> Plata a fost procesată și rezervarea este activă. Vă mulțumim!';
+                
+                // Folosim ID-ul rezervării din rezultat sau din datele salvate
+                reservation.id = result.reservationId || reservation.reservationId;
+                
+                // Format date for display
+                const formattedDate = new Date(reservation.date).toLocaleDateString('ro-RO', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+                
+                // Display reservation details
+                reservationDetails.innerHTML = `
+                    <div class="reservation-summary">
+                        <div class="summary-item">
+                            <span class="label">Teren:</span>
+                            <span class="value">${reservation.field_name}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Data:</span>
+                            <span class="value">${formattedDate}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Ora:</span>
+                            <span class="value">${reservation.start_time} - ${reservation.end_time}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Preț Plătit:</span>
+                            <span class="value">${reservation.amount} lei (≈ ${(reservation.amount / 5.0).toFixed(2)} EUR)</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Număr Rezervare:</span>
+                            <span class="value">${reservation.id ? '#' + reservation.id : 'Confirmat'}</span>
+                        </div>
+                    </div>
+                `;
+                
+                // Store in lastReservation for dashboard highlight
+                if (reservation.id) {
+                    localStorage.setItem('lastReservation', JSON.stringify({
+                        ...reservation,
+                        paid: true
+                    }));
+                }
+                
+                // Remove pending reservation
+                localStorage.removeItem('pendingPayPalReservation');
+                
+                // Show buttons
+                actionButtons.style.display = 'flex';
+                
+            } catch (error) {
+                console.error('PayPal payment capture error:', error);
+                showError(error.message || 'A apărut o eroare în timpul procesării plății');
+            }
+        });
+        
+        // Function to cancel a pending reservation
+        async function cancelPendingReservation(reservationId) {
+            try {
+                const response = await fetch(`/api/reservations/${reservationId}/cancel-pending-payment`, {
+                    method: 'DELETE',
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to cancel pending reservation');
+                }
+                
+                console.log(`Successfully cancelled pending reservation ID ${reservationId}`);
+                return true;
+            } catch (error) {
+                console.error('Error cancelling pending reservation:', error);
+                return false;
+            }
+        }
+        
+        function showError(message) {
+            console.error('Payment error:', message);
+            
+            const processingIcon = document.getElementById('processing-icon');
+            const statusTitle = document.getElementById('status-title');
+            const statusMessage = document.getElementById('status-message');
+            const actionButtons = document.getElementById('action-buttons');
+            
+            processingIcon.classList.remove('fa-spinner', 'processing-icon');
+            processingIcon.classList.add('fa-times-circle', 'error-icon');
+            
+            statusTitle.textContent = 'Eroare la procesarea plății';
+            statusTitle.style.color = '#F44336';
+            statusMessage.textContent = message;
+            
+            // Show back button
+            actionButtons.innerHTML = '<a href="/" class="btn btn-primary">Înapoi la Pagina Principală</a>';
+            actionButtons.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
